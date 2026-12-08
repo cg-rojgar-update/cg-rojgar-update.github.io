@@ -1,0 +1,46 @@
+name: Auto Post Published Jobs to Telegram
+
+on:
+  # Sirf button se: Admin Panel -> "Telegram Auto Post" dabane par ek baar me 5 sarkari vacancy jati hain
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-post
+  cancel-in-progress: false
+
+jobs:
+  telegram-post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Send short posts (with read-more button) to Telegram
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_BASE_URL: https://cg-rojgar-update.github.io/
+          # Ek button-click = 5 post (sirf sarkari vacancy, jo pehle nahi bheji gayi). TG_FRESH_HOURS=0 => koi time limit nahi
+          MAX_POSTS_PER_RUN: "5"
+          TG_FRESH_HOURS: "0"
+          DELAY_BETWEEN_POSTS_MS: "3500"
+          # --- Telegram message ki settings ---
+          # short = title + 4 mukhya baatein + button (default) | compact = sirf title + 1 line + button
+          TG_STYLE: "short"
+          # true/false: chhoti hook line dikhana
+          TG_SHOW_TEASER: "true"
+          # Lekh (500+ shabd) banne ka itne minute intezaar, uske baad bina lekh ke bhi bhej do
+          TG_WAIT_FOR_ARTICLE_MIN: "0"
+        run: node scripts/send-telegram.mjs
+        
