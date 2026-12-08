@@ -1,0 +1,42 @@
+name: Auto Fetch Govt-only Jobs (every 3 hrs)
+
+on:
+  schedule:
+    # Sarkari sites kam badalti hain, isliye har 3 ghante
+    - cron: "15 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ek time par ek hi scanner chale, taaki duplicate rows na bane
+concurrency:
+  group: job-scanner
+  cancel-in-progress: false
+
+jobs:
+  fetch-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run CG & Central Job Sync
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          DEFAULT_JOB_STATUS: "published"
+          FETCH_TIMEOUT_MS: "45000"
+          FETCH_RETRIES: "3"
+          # Agar error me CERT / UNABLE_TO_VERIFY aaye (purane sarkari certificate), to neeche wali line ka # hatayein.
+          # Sirf public sarkari pages padhne ke liye hai; saare link phir bhi gov.in/nic.in filter se guzarte hain.
+          # NODE_TLS_REJECT_UNAUTHORIZED: "0"
+        run: node scripts/fetch-jobs.mjs
+        
